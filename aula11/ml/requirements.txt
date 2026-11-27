@@ -1,27 +1,9 @@
-# Pacotes do laboratório de ML (aula11/ml). Versões fixadas = as que foram testadas.
-# Veja COMO_CONFIGURAR.md para o passo a passo.
-#
-# 1) Instale o torch CPU ANTES (a versão com CUDA/GPU é bem maior e não é necessária):
-#      pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
-# 2) Depois:
-#      pip install -r requirements.txt
-
-# Modelo CLIP e execução
-torch==2.15.0
-torchvision==0.29.2
-open_clip_torch==4.2.2
-pillow==13.0.0
-numpy==2.5.4
-
-# Exportar para ONNX e rodar o modelo int8 no PC
-onnx==1.23.2
-onnxscript==0.7.2
-onnxruntime==1.32.0
-
-# Publicar no Firestore
-firebase_admin==7.8.0
-
-# Servidor de laboratório (opcional, só server.py)
-fastapi==0.163.0
-uvicorn==0.54.0
-python-multipart==0.0.33
+# Instale o torch CPU antes, para não baixar a versão com CUDA (bem maior):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch
+open_clip_torch
+pillow
+numpy
+fastapi
+uvicorn
+python-multipart
