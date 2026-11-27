@@ -6,6 +6,40 @@ A versão mais nova fica no topo.
 
 ---
 
+## v0.4.1: Guia para rodar em outro computador + requirements completo
+
+### Por quê
+Para outra pessoa conseguir rodar o projeto. Nem tudo vai pelo GitHub, e o `requirements.txt` estava incompleto.
+
+### Mudanças
+**`ml/requirements.txt`**
+- Antes listava só os pacotes da v0.2, sem versão.
+- Faltavam `onnx`, `onnxscript`, `onnxruntime` e `firebase_admin`, que foram instalados à mão na v0.3.
+- Agora tem **todos**, com a **versão exata** testada (ex.: `torch==2.15.0`, `onnxruntime==1.32.0`). Assim outra
+  pessoa recria um ambiente igual ao seu.
+```text
+# antes            # depois
+torch              torch==2.15.0
+open_clip_torch    open_clip_torch==4.2.2
+...                onnxruntime==1.32.0   <- faltava
+                   firebase_admin==7.8.0 <- faltava
+```
+
+**`ml/COMO_CONFIGURAR.md`** (novo): o que vem pelo git e o que não vem, e o passo a passo para 3 cenários:
+1. Só usar o app.
+2. Cadastrar rochas, com o próprio acesso ao Firebase.
+3. Regerar o modelo.
+
+### Conceitos
+- **Por que não copiar o `.venv`?** Ele guarda caminhos absolutos e programas compilados da sua máquina. Em outro
+  PC, ele quebra. O certo é recriá-lo a partir do `requirements.txt`.
+- **Por que cada um tem a própria chave do Firebase?** A chave dá acesso total ao banco. Com chaves separadas, dá
+  para revogar a de uma pessoa sem afetar a outra.
+
+### Nada foi instalado nesta versão.
+
+---
+
 ## v0.4: Skill `adicionar-rochas` (cadastrar rochas novas arrastando fotos)
 
 ### Por quê
