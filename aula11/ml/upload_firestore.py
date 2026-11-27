@@ -96,37 +96,79 @@ def write_fixture(rocks, config, emb, labels):
     print(f"Fixture com {len(queries)} consultas: {FIXTURE_PATH}")
 
 
-def upload(rocks, config):
+CREDENTIALS_FILE = ML_DIR / ".credentials_path"  # 1 linha com o caminho da chave; fora do git
+MAX_DOC_BYTES = 900_000  # Firestore aceita até 1 MiB por documento
+
+
+def _client():
+    import os
+
     import firebase_admin
     from firebase_admin import firestore
 
-    firebase_admin.initialize_app()  # usa GOOGLE_APPLICATION_CREDENTIALS
-    db = firestore.client()
+    if not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS") and CREDENTIALS_FILE.exists():
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = CREDENTIALS_FILE.read_text(encoding="utf-8").strip()
+    if not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+        raise SystemExit("Chave não encontrada: defina GOOGLE_APPLICATION_CREDENTIALS ou crie ml/.credentials_path")
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app()
+    return firestore.client(), firestore
+
+
+def remote_rock_ids():
+    db, _ = _client()
+    return {ref.id for ref in db.collection("rocks").list_documents()}
+
+
+def upload(rocks, config, prune_ids=()):
+    db, firestore = _client()
     batch = db.batch()
     for rock_id, doc in rocks.items():
         batch.set(db.collection("rocks").document(rock_id), {**doc, "updatedAt": firestore.SERVER_TIMESTAMP})
     batch.set(db.collection("recognition_config").document("current"),
               {**config, "updatedAt": firestore.SERVER_TIMESTAMP})
+    for rock_id in prune_ids:
+        batch.delete(db.collection("rocks").document(rock_id))
     batch.commit()
-    print("Enviado para o Firestore.")
+    print("Enviado para o Firestore." + (f" Removidas: {sorted(prune_ids)}" if prune_ids else ""))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="mostra o que seria enviado (e compara com o Firestore)")
     ap.add_argument("--fixture", action="store_true")
+    ap.add_argument("--allow-drafts", action="store_true", help="publica mesmo com cadastro em rascunho")
+    ap.add_argument("--prune", action="store_true", help="apaga do Firestore rochas que não estão mais no dataset")
     args = ap.parse_args()
 
     rocks, config, emb, labels = build_payload()
+    rocks_info = json.loads(ROCKS_PATH.read_text(encoding="utf-8"))
     for rock_id, doc in rocks.items():
-        print(f"rocks/{rock_id}: {doc['count']} fotos, embeddings {len(doc['embeddings']) / 1024:.1f} KB")
+        size = len(doc["embeddings"])
+        print(f"rocks/{rock_id}: {doc['count']} fotos, embeddings {size / 1024:.1f} KB")
+        if size > MAX_DOC_BYTES:
+            raise SystemExit(f"rocks/{rock_id} passaria do limite de 1 MiB do Firestore ({doc['count']} fotos).")
     print(f"recognition_config/current: match={config['matchThreshold']} rock={config['rockThreshold']} "
           f"topK={config['topK']} logitScale={config['logitScale']:.2f}")
 
     if args.fixture:
         write_fixture(rocks, config, emb, labels)
-    if not args.dry_run and not args.fixture:
-        upload(rocks, config)
+        return
+
+    drafts = [r for r in rocks if rocks_info.get(r, {}).get("_rascunho")]
+    if drafts:
+        print(f"ATENÇÃO: cadastro em rascunho: {drafts}")
+        if not args.allow_drafts and not args.dry_run:
+            raise SystemExit("Preencha o rocks.json (e remova \"_rascunho\") ou use --allow-drafts.")
+
+    remote = remote_rock_ids()
+    new_ids, orphans = sorted(set(rocks) - remote), sorted(remote - set(rocks))
+    print(f"Novas no Firestore: {new_ids or 'nenhuma'} | atualizadas: {sorted(set(rocks) & remote) or 'nenhuma'}")
+    if orphans:
+        print(f"No Firestore mas fora do dataset: {orphans} -> {'serão APAGADAS' if args.prune else 'mantidas (use --prune para apagar)'}")
+
+    if not args.dry_run:
+        upload(rocks, config, orphans if args.prune else ())
 
 
 if __name__ == "__main__":

@@ -6,6 +6,70 @@ A versão mais nova fica no topo.
 
 ---
 
+## v0.4: Skill `adicionar-rochas` (cadastrar rochas novas arrastando fotos)
+
+### Por quê
+Antes, para adicionar uma rocha era preciso renomear as fotos à mão, editar o `rocks.json` e lembrar a ordem dos
+scripts. Agora o fluxo é:
+1. Você cria a pasta `ml/dataset/<Nome da Rocha>/` e arrasta as fotos.
+2. Pede ao Claude algo como "adicionei fotos de granito".
+3. A skill faz o resto: renomeia, cadastra, recalcula, avalia, publica no Firestore e testa.
+
+### O que é uma "skill"?
+É um arquivo de instruções (`SKILL.md`) que o Claude Code carrega quando o seu pedido combina com a descrição dela.
+É uma "receita" que o Claude segue sempre do mesmo jeito. Fica em `aula11/.claude/skills/adicionar-rochas/SKILL.md`
+e é versionada junto com o projeto.
+
+### Arquivos novos
+| Arquivo | Para que serve |
+|---|---|
+| `.claude/skills/adicionar-rochas/SKILL.md` | A receita: os 7 passos, quando parar e perguntar, como explicar ao usuário |
+| `ml/add_rocks.py` | A parte repetitiva: padroniza o nome da pasta, renomeia as fotos, registra no `renomeacao.csv` e cria o rascunho no `rocks.json` |
+| `ml/.credentials_path` | Uma linha com o caminho da chave do Firebase (fora do git). Evita digitar `$env:GOOGLE_APPLICATION_CREDENTIALS` |
+
+**Regras do `add_rocks.py`**
+- `Granito Rosa` → pasta `granito_rosa` (minúsculas, sem acento, `_` no lugar de espaço). Esse é o ID da rocha.
+- Fotos com nome "solto" → `granito_rosa_001.jpg`, `_002`… em ordem de horário. Ele lê o horário do nome do
+  WhatsApp, da captura de tela ou do `IMG_…`; se não achar, usa a data do arquivo.
+- Fotos já no padrão não são tocadas, e a numeração continua de onde parou. Rodar duas vezes não estraga nada.
+- `.heic` e outros formatos não suportados são ignorados, com aviso.
+- Rochas com menos de 10 fotos geram um aviso.
+- Rocha nova entra no `rocks.json` com `"_rascunho": true`.
+
+### Mudanças
+**`ml/upload_firestore.py`**
+- Lê a chave do `.credentials_path` quando a variável de ambiente não está definida.
+- **Recusa publicar cadastro em rascunho**, para o app não mostrar texto não revisado. Para forçar: `--allow-drafts`.
+- O `--dry-run` agora **compara com o Firestore**: mostra as rochas novas, as atualizadas e as que estão lá mas
+  saíram do dataset.
+- `--prune` apaga do Firestore as rochas que você removeu do dataset.
+- Para antes de estourar o limite de 1 MiB por documento.
+
+**`lib/provider/recognition_provider.dart`**: o `prepare()` usa `load(forceRefresh: true)`.
+```dart
+// antes: carregava uma vez por execução do app (rocha nova só aparecia ao reiniciar)
+ReferenceIndexProvider.helper.load(),
+// depois: relê ao abrir a tela de reconhecimento (~3 leituras no Firestore)
+ReferenceIndexProvider.helper.load(forceRefresh: true),
+```
+
+**`.gitignore`**: `/ml/.credentials_path` foi adicionado.
+
+### Testado
+- **Cópia temporária do dataset:**
+  - Pasta com espaço e acento → id certo.
+  - Fotos do WhatsApp e `IMG_` → ordem e numeração certas.
+  - Foto nova numa rocha existente → continua no `_004`.
+  - `.heic` → ignorado com aviso.
+  - Segunda execução → nada muda.
+- **Dataset real (simulação):**
+  - 0 fotos a renomear.
+  - Comparação com o Firestore: 2 rochas, ambas "atualizadas", nenhuma órfã.
+
+### Nada foi instalado nesta versão.
+
+---
+
 ## v0.3: Reconhecimento 100% no celular (ONNX) + rochas no Firestore
 
 ### Por quê

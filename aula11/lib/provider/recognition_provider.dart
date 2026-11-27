@@ -14,10 +14,13 @@ class RecognitionProvider {
   RecognitionProvider._createInstance();
 
   /// Pré-carrega o modelo e a base (chamado ao abrir a tela, para a 1ª foto ser rápida).
+  /// forceRefresh: relê o Firestore a cada abertura da tela, então rochas recém-publicadas
+  /// (skill adicionar-rochas) aparecem sem reiniciar o app. Se falhar (ex.: offline),
+  /// a base que já estava em memória continua valendo.
   Future<void> prepare() async {
     await Future.wait([
       EmbeddingService.helper.load(),
-      ReferenceIndexProvider.helper.load(),
+      ReferenceIndexProvider.helper.load(forceRefresh: true),
     ]);
   }
 

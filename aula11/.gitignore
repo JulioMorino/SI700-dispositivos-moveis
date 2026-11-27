@@ -52,6 +52,8 @@ app.*.map.json
 /ml/export/
 /assets/models/*.onnx
 __pycache__/
+# Caminho local da chave (usado pelo upload_firestore.py / skill adicionar-rochas)
+/ml/.credentials_path
 # Chave de conta de serviço do Firebase: NUNCA versionar
 *serviceAccount*.json
 *firebase-adminsdk*.json
