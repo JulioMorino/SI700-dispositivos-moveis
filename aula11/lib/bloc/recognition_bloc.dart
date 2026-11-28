@@ -26,6 +26,15 @@ class RecognitionBloc extends Bloc<RecognitionEvent, RecognitionState> {
               score: (result["score"] as num?)?.toDouble() ?? 0,
             ));
             break;
+          case "ambiguous":
+            // Duas rochas cadastradas ficaram quase empatadas: pedimos outra foto.
+            emit(NotRecognized(
+              imageBytes: event.imageBytes,
+              message:
+                  "Esta rocha se parece com mais de um exemplar cadastrado. Tire outra foto, "
+                  "mais de perto e com a rocha ocupando a maior parte da imagem.",
+            ));
+            break;
           case "not_rock":
             emit(NotRecognized(
               imageBytes: event.imageBytes,

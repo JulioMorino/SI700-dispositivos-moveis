@@ -37,6 +37,8 @@ class RecognitionProvider {
         return {"status": "not_rock", "rock_probability": r.rockProbability};
       case RecognitionStatus.noMatch:
         return {"status": "no_match", "score": r.score};
+      case RecognitionStatus.ambiguous:
+        return {"status": "ambiguous", "score": r.score};
       case RecognitionStatus.match:
         return {
           "status": "match",

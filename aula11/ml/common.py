@@ -59,7 +59,10 @@ NOT_ROCK_PROMPTS = [
 ]
 
 # Valores padrão; o evaluate.py grava valores calibrados no config.json.
-DEFAULT_CONFIG = {"match_threshold": 0.80, "rock_threshold": 0.50, "top_k": 3}
+DEFAULT_CONFIG = {"match_threshold": 0.80, "rock_threshold": 0.50, "top_k": 3, "min_margin": 0.01}
+# min_margin: diferença mínima entre a 1ª e a 2ª rocha mais parecidas. Abaixo disso as duas estão
+# "empatadas" e o app pede outra foto em vez de arriscar (v0.5). 0.01 foi escolhido pela análise
+# da avaliação em blocos com 14 rochas: transforma ~82% dos erros em "tire outra foto".
 
 _model = None
 _preprocess = None
@@ -185,17 +188,25 @@ def class_scores(query: np.ndarray, emb: np.ndarray, labels: np.ndarray, top_k: 
 def decide(query: np.ndarray, emb: np.ndarray, labels: np.ndarray, cfg: dict) -> dict:
     """Regra de decisão completa (a MESMA implementada em lib/recognition/similarity.dart).
 
-    1. filtro "é rocha?"  -> not_rock
-    2. k-NN por classe    -> match (se score >= limiar) ou no_match
+    1. filtro "é rocha?"     -> not_rock
+    2. k-NN por classe       -> no_match (se o melhor score < limiar)
+    3. margem 1ª vs. 2ª      -> ambiguous (empate entre rochas parecidas: pedir outra foto)
+    4. caso contrário        -> match
     """
     rock_p = float(rock_probability(query[None, :])[0])
     if rock_p < cfg["rock_threshold"]:
         return {"status": "not_rock", "rock_probability": round(rock_p, 4)}
     scores = class_scores(query, emb, labels, cfg["top_k"])
-    best = max(scores, key=scores.get)
-    if scores[best] < cfg["match_threshold"]:
-        return {"status": "no_match", "score": round(scores[best], 4)}
-    return {"status": "match", "id": best, "score": round(scores[best], 4)}
+    ranked = sorted(scores.items(), key=lambda kv: -kv[1])
+    best, best_score = ranked[0]
+    if best_score < cfg["match_threshold"]:
+        return {"status": "no_match", "score": round(best_score, 4)}
+    if len(ranked) > 1:
+        second, second_score = ranked[1]
+        if best_score - second_score < cfg.get("min_margin", 0.0):
+            return {"status": "ambiguous", "score": round(best_score, 4),
+                    "candidates": [best, second], "margin": round(best_score - second_score, 4)}
+    return {"status": "match", "id": best, "score": round(best_score, 4)}
 
 
 def f16_b64(arr: np.ndarray) -> str:

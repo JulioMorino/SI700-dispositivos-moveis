@@ -15,12 +15,19 @@ from common import (
     CONFIG_PATH,
     DEFAULT_CONFIG,
     INDEX_PATH,
+    load_config,
     NEGATIVE_FOLDER,
     class_scores,
     rock_probability,
 )
 
 BLOCK = 5
+
+
+def _margin(scores: dict) -> float:
+    """Diferença entre a 1ª e a 2ª rocha mais parecidas (grande = decisão segura)."""
+    s = sorted(scores.values(), reverse=True)
+    return s[0] - s[1] if len(s) > 1 else 1.0
 
 
 def main():
@@ -37,7 +44,7 @@ def main():
         idx = np.where(labels == cls)[0]
         block[idx] = np.arange(len(idx)) // BLOCK
 
-    results = []  # (arquivo, classe real, prevista, score, rock_p, modo)
+    results = []  # (arquivo, classe real, prevista, score, rock_p, modo, margem 1ª-2ª)
     for i in range(len(labels)):
         if pos[i]:
             for mode in ("loo", "bloco"):
@@ -48,11 +55,11 @@ def main():
                     mask &= ~((labels == labels[i]) & (block == block[i]))
                 sc = class_scores(emb[i], emb, labels, top_k, mask)
                 pred = max(sc, key=sc.get)
-                results.append((files[i], labels[i], pred, sc[pred], rock_p[i], mode))
+                results.append((files[i], labels[i], pred, sc[pred], rock_p[i], mode, _margin(sc)))
         else:
             sc = class_scores(emb[i], emb, labels, top_k, pos)
             pred = max(sc, key=sc.get)
-            results.append((files[i], labels[i], pred, sc[pred], rock_p[i], "neg"))
+            results.append((files[i], labels[i], pred, sc[pred], rock_p[i], "neg", _margin(sc)))
 
     def subset(mode):
         return [r for r in results if r[5] == mode]
@@ -105,10 +112,21 @@ def main():
     erros += [r for r, a in zip(neg, neg_acc) if a]
     if erros:
         print("\n=== Erros (avaliação em blocos) ===")
-        for f, real, pred, s, rp, mode in erros:
+        for f, real, pred, s, rp, mode, _m in erros:
             print(f"  {f:34s} real={real:24s} previsto={pred:24s} sim={s:.3f} rocha={rp:.2f}")
 
-    cfg = {"match_threshold": round(match_t, 3), "rock_threshold": round(rock_t, 2), "top_k": top_k}
+    # Regra de margem (v0.5): quando a 1ª e a 2ª rocha empatam, o app pede outra foto.
+    min_margin = load_config()["min_margin"]
+    m_pos = np.array([r[6] for r in blo])
+    sure = accepted & (m_pos >= min_margin)
+    print(f"\n=== Com a regra de margem (min_margin = {min_margin}) ===")
+    print(f"  reconhecidas corretamente:      {np.mean(sure & correct) * 100:5.1f}%")
+    print(f"  'tire outra foto' (empate):     {np.mean(accepted & (m_pos < min_margin)) * 100:5.1f}%")
+    print(f"  rocha ERRADA mostrada ao usuário: {np.mean(sure & ~correct) * 100:5.1f}%  "
+          f"(sem a regra: {np.mean(accepted & ~correct) * 100:.1f}%)")
+
+    cfg = {"match_threshold": round(match_t, 3), "rock_threshold": round(rock_t, 2), "top_k": top_k,
+           "min_margin": min_margin}
     CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
     print(f"\nConfig salva em {CONFIG_PATH}: {cfg}")
 

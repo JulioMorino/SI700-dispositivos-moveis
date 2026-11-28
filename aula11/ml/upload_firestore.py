@@ -44,7 +44,7 @@ def build_payload():
     cfg = load_config()
 
     rocks = {}
-    for rock_id in sorted(set(labels) - {NEGATIVE_FOLDER}):
+    for rock_id in sorted(str(x) for x in set(labels) - {NEGATIVE_FOLDER}):
         vecs = emb[labels == rock_id]
         info = rocks_info.get(rock_id, {})
         rocks[rock_id] = {
@@ -63,6 +63,7 @@ def build_payload():
         "matchThreshold": cfg["match_threshold"],
         "rockThreshold": cfg["rock_threshold"],
         "topK": cfg["top_k"],
+        "minMargin": cfg["min_margin"],
         "logitScale": logit_scale(),
         "dim": int(emb.shape[1]),
         "promptEmbeddings": f16_b64(prompt_embeddings()),
@@ -83,12 +84,30 @@ def write_fixture(rocks, config, emb, labels):
     pos = labels != NEGATIVE_FOLDER
     ref, ref_labels = f16(emb[pos]), labels[pos]
     cfg = {"match_threshold": config["matchThreshold"], "rock_threshold": config["rockThreshold"],
-           "top_k": config["topK"]}
+           "top_k": config["topK"], "min_margin": config["minMargin"]}
 
     queries = []
     for idx in [*np.where(labels == NEGATIVE_FOLDER)[0][:4], *np.where(pos)[0][::20]]:
         q = f16(emb[idx])
         queries.append({"embedding": f16_b64(q), "expected": decide(q, ref, ref_labels, cfg)})
+
+    # Consultas "empatadas" (v0.5): mistura de fotos de duas rochas diferentes. Guardamos as que o
+    # Python classifica como ambiguous, para o teste do Dart conferir que ele também pede outra foto.
+    rng = np.random.default_rng(0)
+    pos_idx = np.where(pos)[0]
+    found = 0
+    for _ in range(2000):
+        a, b = rng.choice(pos_idx, 2, replace=False)
+        if labels[a] == labels[b]:
+            continue
+        q = emb[a] + emb[b]
+        q = f16(q / np.linalg.norm(q))
+        exp = decide(q, ref, ref_labels, cfg)
+        if exp["status"] == "ambiguous":
+            queries.append({"embedding": f16_b64(q), "expected": exp})
+            found += 1
+            if found == 3:
+                break
 
     FIXTURE_PATH.parent.mkdir(parents=True, exist_ok=True)
     FIXTURE_PATH.write_text(json.dumps({"config": config, "rocks": rocks, "queries": queries}, indent=1),

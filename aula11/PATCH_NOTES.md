@@ -6,6 +6,78 @@ A versão mais nova fica no topo.
 
 ---
 
+## v0.5: 12 rochas novas + regra "tire outra foto" para rochas parecidas
+
+### Base de rochas
+- **Rochas novas (12):** 560 fotos, tiradas em 2026-11-26 e renomeadas pela skill `adicionar-rochas`:
+  - diabásio (115), diabásio com clinopiroxênio e plagioclásio (41), diabásio médio-grosso (32)
+  - gnaisse (29), gnaisse com hornblenda e biotita cortado por dique de pegmatito (41), gnaisse migmatítico (27),
+    gnaisse milonítico com porfiroclastos (32), ilha de gnaisse (36)
+  - granito (72), granito pegmatítico (35), granitoide (72)
+  - rocha heterogênea com migmatito e pegmatito (28)
+- **Total publicado:** 14 rochas (639 fotos) + 31 negativas.
+- **Pastas com erro de digitação corrigidas** antes de virarem ID no Firestore: `plagiclasio` → `plagioclasio`,
+  `pregmatito`/`pigmatito` → `pegmatito`.
+- **Cadastros (`rocks.json`):** rascunhados pelo Claude e aprovados pelo usuário, com estes ajustes:
+  - Diabásios: a litologia virou "Diabásio (rocha ígnea)" (o geólogo não confirmou "hipabissal básica"). Saíram a
+    associação com o magmatismo Serra Geral e as menções a diques e soleiras.
+  - Ilha de Gnaisse: descrita como "aglomerado de rochas de gnaisse".
+
+### O problema
+Com 14 rochas, várias parecidas, o acerto em blocos caiu de 100% para **92,2%**. Os erros eram confusões entre
+rochas parecidas (granito ↔ diabásio ↔ gnaisse). Analisando os erros, quase sempre a 1ª e a 2ª rocha ficavam
+**empatadas**: a diferença mediana era 0,005, contra 0,039 nos acertos.
+
+### A solução: regra de margem
+Se as duas rochas mais parecidas empatam (diferença < `min_margin` = 0,01), o app **pede outra foto** em vez de
+arriscar:
+> "Esta rocha se parece com mais de um exemplar cadastrado. Tire outra foto, mais de perto e com a rocha ocupando a
+> maior parte da imagem."
+
+| | Sem a regra | Com a regra |
+|---|---|---|
+| Reconhecida corretamente | 92,2% | 87,0% |
+| "Tire outra foto" | — | 11,6% |
+| **Rocha errada mostrada** | **7,8%** | **1,4%** |
+
+### Trechos alterados
+**`ml/common.py` → `decide()`**: novo resultado `ambiguous`.
+```python
+# depois (novo passo, depois do limiar)
+if best_score - second_score < cfg.get("min_margin", 0.0):
+    return {"status": "ambiguous", ...}
+```
+**`lib/recognition/similarity.dart`**: a mesma regra em Dart.
+- Novo `RecognitionStatus.ambiguous` e novo campo `minMargin` no `RecognitionConfig`.
+- Se o Firestore não tiver o campo, vale 0, ou seja, regra desligada. Isso mantém compatibilidade com bases antigas.
+
+**`lib/bloc/recognition_bloc.dart`**: `case "ambiguous"` emite `NotRecognized` com o pedido de outra foto.
+O provider repassa o status, e a tela não mudou: o card laranja de "não reconhecido" já existia.
+
+**`ml/evaluate.py`**: nova seção "Com a regra de margem" na saída, e grava `min_margin` no `config.json`.
+
+**`ml/upload_firestore.py`**
+- Envia `minMargin` no `recognition_config/current`.
+- O fixture de teste ganhou 3 consultas "empatadas" (mistura de duas rochas), para conferir que o Dart também pede
+  outra foto.
+- Os IDs passaram a ser `str` normais; antes apareciam como `np.str_` na saída.
+
+**Skill `adicionar-rochas`**: o passo 4 agora olha a % de rocha errada **com a margem** (meta ≈ 1–2%).
+
+**`ml/RELATORIO_MODELO.md`**: nova seção 8.5 e a referência Lowe (2004), cujo "ratio test" inspira a regra.
+
+### Verificado
+- `flutter test`: 39 consultas (32 match, 3 ambiguous, 2 not_rock, 2 no_match). O Dart decide igual ao Python.
+- Firestore lido de volta: 14 rochas com vetores íntegros, nenhum rascunho, `minMargin = 0.01`.
+
+### ⚠️ Para a regra valer no celular
+**Gere o app de novo** (`flutter run`). O app antigo continua funcionando com as 14 rochas, mas sem a regra de
+margem: nos empates ele mostra a 1ª rocha, que pode estar errada.
+
+### Nada foi instalado nesta versão.
+
+---
+
 ## v0.4: Skill `adicionar-rochas` (cadastrar rochas novas arrastando fotos)
 
 ### Por quê

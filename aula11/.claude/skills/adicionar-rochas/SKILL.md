@@ -56,11 +56,18 @@ Rochas novas entram no `rocks.json` com `"_rascunho": true` e campos vazios. Par
 Ao mostrar o resultado:
 - Informe o acerto em **blocos** (o mais realista), a nova faixa de similaridade das positivas e das negativas e os
   limiares novos.
-- **Se houver erros** (uma rocha confundida com outra, ou uma negativa aceita):
+- Informe também a seção **"Com a regra de margem"**. Ela é o que o usuário do app realmente vê:
+  - % de rochas reconhecidas;
+  - % de "tire outra foto" (empate entre duas rochas parecidas);
+  - % de rocha **errada** mostrada.
+
+  É esse último número que importa manter baixo (≈ 1–2%). O `min_margin` (padrão 0.01) fica no `config.json`.
+- **Se a % de rocha errada (com a margem) passar de ~2%, ou se alguma negativa for aceita:**
   - Mostre a lista e explique a causa provável: fotos parecidas entre rochas, poucas fotos ou fotos ruins.
   - Pergunte antes de publicar.
   - Publicar com erros piora o app para todo mundo, então essa decisão é do usuário.
-- **Se o acerto continuar em 100%**, siga para a publicação.
+- **Se estiver dentro disso**, siga para a publicação e cite as rochas com menor acerto, para o usuário saber
+  onde mais fotos ajudariam.
 
 ### 5. Publicar no Firestore
 ```powershell

@@ -61,6 +61,7 @@ class RecognitionConfig {
   final double matchThreshold;
   final double rockThreshold;
   final int topK;
+  final double minMargin; // empate entre 1ª e 2ª rocha -> pedir outra foto (v0.5)
   final double logitScale;
   final int dim;
   final Float32List promptEmbeddings; // [nPrompts * dim]
@@ -71,6 +72,7 @@ class RecognitionConfig {
     required this.matchThreshold,
     required this.rockThreshold,
     required this.topK,
+    this.minMargin = 0.0,
     required this.logitScale,
     required this.dim,
     required this.promptEmbeddings,
@@ -83,6 +85,8 @@ class RecognitionConfig {
       matchThreshold: (map["matchThreshold"] as num).toDouble(),
       rockThreshold: (map["rockThreshold"] as num).toDouble(),
       topK: (map["topK"] as num).toInt(),
+      // bases publicadas antes da v0.5 não têm o campo: 0 = regra desligada
+      minMargin: ((map["minMargin"] ?? 0) as num).toDouble(),
       logitScale: (map["logitScale"] as num).toDouble(),
       dim: (map["dim"] as num).toInt(),
       promptEmbeddings: decodeF16Base64(map["promptEmbeddings"] as String),
@@ -160,7 +164,7 @@ Map<String, double> classScores(Float32List query, List<RockReference> rocks, in
   return scores;
 }
 
-enum RecognitionStatus { match, noMatch, notRock }
+enum RecognitionStatus { match, noMatch, notRock, ambiguous }
 
 class RecognitionResult {
   final RecognitionStatus status;
@@ -182,11 +186,16 @@ RecognitionResult decide(
   if (scores.isEmpty) {
     return RecognitionResult(RecognitionStatus.noMatch, null, 0, rockP);
   }
-  final String bestId =
-      scores.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
-  final double best = scores[bestId]!;
+  final ranked = scores.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final String bestId = ranked.first.key;
+  final double best = ranked.first.value;
   if (best < cfg.matchThreshold) {
     return RecognitionResult(RecognitionStatus.noMatch, null, best, rockP);
+  }
+  // Empate entre as duas rochas mais parecidas: melhor pedir outra foto do que arriscar.
+  if (ranked.length > 1 && best - ranked[1].value < cfg.minMargin) {
+    return RecognitionResult(RecognitionStatus.ambiguous, null, best, rockP);
   }
   return RecognitionResult(RecognitionStatus.match,
       rocks.firstWhere((r) => r.id == bestId), best, rockP);

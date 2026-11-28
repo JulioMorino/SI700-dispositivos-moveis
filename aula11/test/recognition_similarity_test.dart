@@ -32,6 +32,7 @@ void main() {
         RecognitionStatus.match: 'match',
         RecognitionStatus.noMatch: 'no_match',
         RecognitionStatus.notRock: 'not_rock',
+        RecognitionStatus.ambiguous: 'ambiguous',
       };
       expect(names[result.status], expected['status']);
       if (expected['status'] == 'match') {

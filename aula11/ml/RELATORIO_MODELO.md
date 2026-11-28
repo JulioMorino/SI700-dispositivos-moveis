@@ -226,6 +226,33 @@ Isso sugere robustez à rotação e a mudanças de captura, mas ainda não é um
 
 ---
 
+### 8.5 Base ampliada para 14 rochas e regra de margem (v0.5, 2026-11-28)
+Foram adicionados 12 afloramentos, totalizando 14 rochas, 639 fotos positivas e 31 negativas. Vários são
+visualmente parecidos (três diabásios, variedades de gnaisse e de granito).
+
+| Métrica (avaliação em blocos) | 2 rochas | 14 rochas |
+|---|---|---|
+| Acerto top-1 entre as rochas | 100% | 92,2% |
+| Acerto com a certa entre as 2 primeiras (top-2) | — | 95,5% |
+| Negativas rejeitadas | 100% | 100% |
+| Margem 1ª − 2ª nos acertos / nos erros (mediana) | — | 0,039 / 0,005 |
+
+Os erros se concentram em **empates**: quando o modelo erra, a 1ª e a 2ª rocha têm scores quase iguais. Daí a
+**regra de margem**: se `score₁ − score₂ < min_margin` (0,01), o app não responde e **pede outra foto**.
+
+| Com a regra (min_margin = 0,01) | Valor |
+|---|---|
+| Reconhecidas corretamente | 87,0% |
+| "Tire outra foto" (empate) | 11,6% |
+| Rocha **errada** mostrada | **1,4%** (era 7,8% sem a regra) |
+
+Rochas com menor acerto em blocos: granito pegmatítico (77%), gnaisse migmatítico (78%), rocha heterogênea (86%)
+e granito (86%). São candidatas a receber mais fotos, ou ao filtro por GPS (seção 9).
+
+Essa regra é uma forma simples de rejeição por **ambiguidade** em reconhecimento de conjunto aberto. É análoga ao
+"ratio test" de Lowe (2004) para correspondência de descritores, que só aceita a melhor opção se ela for
+claramente melhor que a segunda.
+
 ## 9. Limitações e trabalhos futuros
 
 1. **Conjunto de teste independente**: coletar fotos de outro dia, horário, clima e celular, e reportar acurácia,
@@ -329,6 +356,9 @@ cd ml; python upload_firestore.py      # publica no Firestore (precisa da chave 
   ICLR 2021. Fundamenta a arquitetura ViT.
 - **Jacob, B. et al.** (2018). *Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only
   Inference.* CVPR 2018. Fundamenta a quantização int8.
+- **Lowe, D. G.** (2004). *Distinctive Image Features from Scale-Invariant Keypoints.* International Journal of
+  Computer Vision, 60(2). O "ratio test" (aceitar só quando a 1ª opção é bem melhor que a 2ª) inspira a regra de
+  margem.
 - **Paszke, A. et al.** (2019). *PyTorch: An Imperative Style, High-Performance Deep Learning Library.* NeurIPS
   2019. O framework usado.
 - **Radford, A. et al.** (2021). *Learning Transferable Visual Models From Natural Language Supervision.* ICML 2021.
