@@ -6,6 +6,64 @@ A versão mais nova fica no topo.
 
 ---
 
+## v0.6: Logo como ícone do app
+
+### PNG ou SVG?
+**PNG.** O `assets/logo_app.svg` era um SVG só por fora: dentro dele não há nenhum desenho vetorial (`<path>`), só
+uma **imagem PNG de 2000×2000 embutida em base64**, por isso os 5,6 MB.
+- **SVG de verdade:** descreve formas com matemática e fica nítido em qualquer tamanho. É ótimo para ícones simples.
+- **Este caso:** como a logo é uma ilustração com textura (rocha, martelo), ela é naturalmente uma imagem de pixels.
+  Embrulhá-la num SVG só aumenta o arquivo.
+- As ferramentas de ícone pedem PNG de 1024×1024. O Flutter também não exibe SVG sem um pacote extra.
+
+### Ícone adaptativo: por que a logo foi reduzida
+No Android 8+, **quem escolhe o formato do ícone é o celular**, não o app: círculo (Pixel, Motorola), squircle
+(Samsung) ou retângulo arredondado. O ícone tem duas camadas, *frente* e *fundo*. O sistema mostra só o centro
+(~66%) e recorta com a máscara do fabricante.
+- A logo ia até as bordas, então o símbolo do canto superior esquerdo era cortado.
+- Foram testadas 5 variantes (prévias em `build/icon_preview*.png`). A escolhida foi a **D**: a logo, com cantos
+  arredondados, ocupa 58% do quadro, sobre o fundo azul `#68BFFB` (a cor média da borda da logo).
+- Resultado: o símbolo aparece inteiro no squircle e no retângulo arredondado, e no círculo só encosta na borda.
+
+### Arquivos
+| Arquivo | O que é |
+|---|---|
+| `assets/icon/logo_app_1024.png` | A logo extraída do SVG e reduzida para 1024×1024 (fonte) |
+| `assets/icon/logo_app_foreground.png` | Frente do ícone adaptativo: a logo arredondada sobre fundo transparente |
+| `assets/icon/logo_app_icon.png` | Ícone completo (logo + moldura azul) para Android 7 e iOS |
+| `android/.../mipmap-*/launcher_icon.png`, `drawable-*/ic_launcher_foreground.png`, `mipmap-anydpi-v26/launcher_icon.xml`, `values/colors.xml` | **Gerados** pelo pacote: os tamanhos que o Android pede |
+| `ios/Runner/Assets.xcassets/AppIcon.appiconset/*` | **Gerados**: os 21 tamanhos do iOS |
+| `AndroidManifest.xml` | `android:icon` passou de `@mipmap/ic_launcher` para `@mipmap/launcher_icon` (feito pelo pacote) |
+
+O `logo_app.svg` original não foi alterado. Ele não está no `pubspec`, então não entra no app.
+
+**`pubspec.yaml`**: nova seção de configuração.
+```yaml
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/logo_app_icon.png"
+  adaptive_icon_background: "#68BFFB"
+  adaptive_icon_foreground: "assets/icon/logo_app_foreground.png"
+  adaptive_icon_foreground_inset: 0   # sem isso o pacote encolhe a logo mais 16%
+```
+Para trocar o ícone no futuro: substitua as imagens em `assets/icon/` e rode `dart run flutter_launcher_icons`.
+
+### O que foi instalado
+| Pacote | Versão | Para que |
+|---|---|---|
+| `flutter_launcher_icons` | 0.14.4 | Gera todos os tamanhos de ícone do Android e do iOS a partir de um PNG. É `dev_dependency`: só roda no seu PC e **não vai no app** |
+
+### Verificado
+- O ícone foi remontado a partir dos arquivos gerados, nos três formatos do Android, e confere com a variante D.
+- `flutter build apk --debug` compila.
+
+### Para ver no celular
+**Desinstale o app antigo antes** de rodar `flutter run`. Os launchers guardam o ícone em cache, e só reinstalar
+pode continuar mostrando o ícone do Flutter.
+
+---
+
 ## v0.5: 12 rochas novas + regra "tire outra foto" para rochas parecidas
 
 ### Base de rochas

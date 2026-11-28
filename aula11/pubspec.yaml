@@ -59,6 +59,21 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^2.0.0
+  flutter_launcher_icons: ^0.14.4
+
+# Ícone do app. Para regerar depois de trocar a imagem:  dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  remove_alpha_ios: true
+  min_sdk_android: 24
+  # ícone completo (logo + moldura azul): Android 7 e iOS
+  image_path: "assets/icon/logo_app_icon.png"
+  # ícone adaptativo (Android 8+): o celular recorta em círculo/squircle/etc.
+  adaptive_icon_background: "#68BFFB"
+  adaptive_icon_foreground: "assets/icon/logo_app_foreground.png"
+  # a imagem já tem a margem certa (logo em 58% do quadro); sem isso o pacote encolhe mais 16%
+  adaptive_icon_foreground_inset: 0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
